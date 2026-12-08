@@ -45,11 +45,6 @@
 			"body": "defer assert.PushTester(${1:t})()\n",
 			"description": "Snippet for 1-liner pushing AND poping current tester"
 		},
-		"assert.Push&PopTester()": {
-			"prefix": "aspu",
-			"body": "assert.PushTester(${1:t})\ndefer assert.PopTester()\n",
-			"description": "Snippet for pushing current tester"
-		},
 		"assert.That()": {
 			"prefix": "asth",
 			"body": "assert.That(${1:bool}$2)",
