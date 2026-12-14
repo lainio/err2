@@ -693,11 +693,8 @@ Please see the full version history from [CHANGELOG](./CHANGELOG.md).
 
 ### Latest Release
 
-##### 1.4.2
-- Fixed nested `assert.PushTester` scopes: returned restoration functions
-  restore the previous tester in LIFO order and remove the final registration
-- Fixed data races in default asserter configuration
-- Deprecated `assert.PopTester`; use `defer assert.PushTester(t)()` for scoped
-  restoration and panic reporting
-- Added tests for nested and parallel scopes, concurrent configuration, panic
-  reporting, and cleanup, plus assertion setup benchmarks
+##### 1.5.0
+- `err2.Repanic(cleanup)` creates a panic handler for `err2.Handle` and
+  `err2.Catch` that runs `cleanup` before propagating the original panic
+- `err2.Replace(err)` creates a handler that returns `err` regardless of the
+  incoming error. Use it with `HandleIf` or `Handle` in `try.Out` chains

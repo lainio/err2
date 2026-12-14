@@ -2,6 +2,12 @@
 
 ### Version history
 
+##### 1.5.0
+- `err2.Repanic(cleanup)` creates a panic handler for `err2.Handle` and
+  `err2.Catch` that runs `cleanup` before propagating the original panic
+- `err2.Replace(err)` creates a handler that returns `err` regardless of the
+  incoming error. Use it with `HandleIf` or `Handle` in `try.Out` chains
+
 ##### 1.4.2
 - Fixed nested `assert.PushTester` scopes: returned restoration functions
   restore the previous tester in LIFO order and remove the final registration
