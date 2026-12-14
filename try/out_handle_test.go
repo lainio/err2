@@ -187,6 +187,49 @@ func TestResultHandleIfCombinations(t *testing.T) {
 	}
 }
 
+func TestResultReplace(t *testing.T) {
+	t.Parallel()
+
+	target := errors.New("already issued")
+	wrapped := fmt.Errorf("invite: %w", target)
+	other := errors.New("other error")
+	fallback := errors.New("invalid state")
+
+	for _, resultType := range []string{"Result", "Result1", "Result2"} {
+		resultType := resultType
+		t.Run(resultType, func(t *testing.T) {
+			t.Parallel()
+			check := func(want error, current func() error, invoke func()) {
+				t.Helper()
+				var thrown any
+				func() {
+					defer func() { thrown = recover() }()
+					invoke()
+				}()
+				expect.Thatf(t, thrown == want && current() == want,
+					"panic=%v, Err=%v, want both %v", thrown, current(), want)
+			}
+
+			for _, input := range []error{target, wrapped} {
+				handleIf, current := resultHandleIf(t, resultType, input)
+				check(target, current, func() { handleIf(target, err2.Replace(target)) })
+			}
+
+			handleIf, current := resultHandleIf(t, resultType, wrapped)
+			check(nil, current, func() { handleIf(target, err2.Replace(nil)) })
+
+			handle, current := resultHandle(t, resultType, other)
+			check(fallback, current, func() { handle(err2.Replace(fallback)) })
+
+			handle, current = resultHandle(t, resultType, other)
+			check(other, current, func() { handle(target, err2.Replace(fallback)) })
+
+			handle, current = resultHandle(t, resultType, nil)
+			check(nil, current, func() { handle(err2.Replace(fallback)) })
+		})
+	}
+}
+
 func handlerArgs(fn try.ErrFn) []any { return []any{fn} }
 
 func targetArgs(target error) func(try.ErrFn) []any {
@@ -277,8 +320,8 @@ func ExampleResult_HandleIf() {
 
 		try.Out(err).
 			HandleIf(errNotSoBad, err2.Reset).
-			HandleIf(errWrongKeyBad, func(error) error { return errOurValue1 }).
-			Handle(func(error) error { return errOurValue2 })
+			HandleIf(errWrongKeyBad, err2.Replace(errOurValue1)).
+			Handle(err2.Replace(errOurValue2))
 		return nil
 	}
 

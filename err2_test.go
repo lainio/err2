@@ -662,6 +662,87 @@ func TestCatch_Panic(t *testing.T) {
 	panic("test panic")
 }
 
+func TestRepanic(t *testing.T) {
+	t.Parallel()
+
+	for _, p := range []any{new(int), new(runtime.TypeAssertionError)} {
+		calls := 0
+		onPanic := err2.Repanic(func() { calls++ })
+		expect.Equal(t, calls, 0)
+
+		var got any
+		func() {
+			defer func() { got = recover() }()
+			var err error
+			defer err2.Handle(&err, err2.Noop, onPanic)
+			panic(p)
+		}()
+		expect.Thatf(t, got == p, "Handle lost the original %T panic", p)
+		expect.Equal(t, calls, 1)
+
+		func() {
+			defer func() { got = recover() }()
+			defer err2.Catch(onPanic)
+			panic(p)
+		}()
+		expect.Thatf(t, got == p, "Catch lost the original %T panic", p)
+		expect.Equal(t, calls, 2)
+	}
+}
+
+func TestRepanicSkipsErrors(t *testing.T) {
+	t.Parallel()
+
+	calls := 0
+	handle := func(thrown, returned error) (err error) {
+		defer err2.Handle(&err,
+			err2.Err(func(error) { calls++ }),
+			err2.Repanic(func() { t.Fatal("unexpected panic cleanup") }))
+		try.To(thrown)
+		return returned
+	}
+
+	expect.That(t, handle(nil, nil) == nil, "success must stay nil")
+	expect.Equal(t, calls, 0)
+	expect.That(t, handle(nil, errToTest) == errToTest, "lost returned error")
+	expect.Equal(t, calls, 1)
+	expect.That(t, handle(errToTest, nil) == errToTest, "lost thrown error")
+	expect.Equal(t, calls, 2)
+}
+
+func TestRepanicCleanupPanics(t *testing.T) {
+	t.Parallel()
+
+	defer func() {
+		expect.That(t, recover() == errToTest, "cleanup panic must propagate")
+	}()
+	defer err2.Catch(err2.Repanic(func() { panic(errToTest) }))
+	panic("original panic")
+}
+
+func TestReplace(t *testing.T) {
+	t.Parallel()
+
+	replacement := errors.New("replacement")
+	replace := err2.Replace(replacement)
+	expect.That(t, replace(errToTest) == replacement, "wrong replacement")
+	expect.That(t, replace(nil) == replacement, "handler must ignore nil input")
+	expect.That(t, err2.Replace(nil)(errToTest) == nil, "expected suppression")
+
+	handle := func(input error) (err error) {
+		defer err2.Handle(&err, replace)
+		return input
+	}
+	expect.That(t, handle(nil) == nil, "Handle must skip the handler on success")
+	expect.That(t, handle(errToTest) == replacement, "Handle lost replacement")
+
+	afterReset := func() (err error) {
+		defer err2.Handle(&err, err2.Reset, replace)
+		return errToTest
+	}
+	expect.That(t, afterReset() == replacement, "Replace must run after Reset")
+}
+
 func TestSetErrorTracer(t *testing.T) {
 	t.Parallel()
 	w := err2.ErrorTracer()
@@ -695,6 +776,17 @@ func ExampleCatch_withFmt() {
 	}
 	transport()
 	// Output: catch: our error
+}
+
+func ExampleRepanic() {
+	defer func() { fmt.Println("recovered:", recover()) }()
+	defer err2.Catch(err2.Repanic(func() {
+		fmt.Println("cleaning up")
+	}))
+	panic("unexpected input")
+	// Output:
+	// cleaning up
+	// recovered: unexpected input
 }
 
 func ExampleHandle() {

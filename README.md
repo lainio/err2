@@ -152,6 +152,20 @@ own purposes.
 
 </details>
 
+Pair `err2.Err` with `err2.Repanic` to run the same cleanup on errors and
+panics. This example clears a pending candidate on failure.
+
+```go
+defer err2.Handle(&err,
+    err2.Err(func(error) { s.Candidate.Clear() }),
+    err2.Repanic(s.Candidate.Clear))
+```
+
+`err2.Err` preserves the error. For a `runtime.Error` panic or a non-error panic,
+`err2.Repanic` runs the cleanup and panics again with the original value.
+Neither handler runs on success. If `s.Candidate` can change after the defer,
+use `err2.Repanic(func() { s.Candidate.Clear() })` to look it up at cleanup time.
+
 #### Error Stack Tracing
 
 The err2 offers optional stack tracing in two different formats:
@@ -273,6 +287,23 @@ Nevertheless, there might be cases where you might want to:
    with `Handle()`, `Handle("annotation")`, or `Handle(fn)` to handle errors that
    none of the filters matched.
    The existing `Handle(target, fn)` still throws nonmatching errors immediately.
+1. Use `err2.Replace` to return a fixed error from a handler. For example,
+   an invitation service can return one sentinel for an invitation already
+   issued and another for all other errors.
+   ```go
+   func issueInvitation() (err error) {
+       defer err2.Handle(&err, nil) // Preserve the exact sentinel.
+       try.Out(sendInvitation()).
+           HandleIf(ErrInvitationIssued, err2.Replace(ErrInvitationIssued)).
+           Handle(err2.Replace(ErrInvitationState))
+       return nil
+   }
+   ```
+   A match throws `ErrInvitationIssued` immediately, dropping any wrapper.
+   Use `HandleIf(ErrInvitationIssued, err2.Noop)` to keep the original error
+   and its context.
+   Only a nonmatching error reaches the fallback. On success both handlers
+   are skipped.
 
 The `err2/try` package offers other helpers based on the error-handling
 language/API. It's based on functions `try.Out`, `try.Out1`, and `try.Out2`,
