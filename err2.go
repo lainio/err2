@@ -78,23 +78,19 @@ var Stdnull = &nullDev{}
 //	     return err
 //	})
 //
-// You can have unlimited amount of error handlers. They are called if error
-// happens and they are called in the same order as they are given or until one
-// of them resets the error like [Reset] (notice the other predefined error
-// handlers) in the next samples:
+// When an error occurs, Handle calls the error handlers in order. Each
+// handler receives the previous handler's result, even if it is nil.
 //
-//	defer err2.Handle(&err, err2.Reset, err2.Log) // Log not called
+//	defer err2.Handle(&err, err2.Reset, err2.Log) // Log ignores nil
 //	defer err2.Handle(&err, err2.Noop, err2.Log) // handlers > 1: err annotated
 //	defer err2.Handle(&err, nil, err2.Log) // nil disables auto-annotation
 //
-// If you need to stop general panics in a handler, you can do that by declaring
-// a panic handler. See the second handler below:
+// A panic handler can stop a panic as shown below. Use [Repanic] to run
+// cleanup and propagate the original panic.
 //
 //	defer err2.Handle(&err,
-//	     err2.Err( func(error) { os.Remove(dst) }), // err2.Err() keeps it short
-//	     // below handler catches panics, but you can re-throw if needed
-//	     func(p any) {}
-//	)
+//	     err2.Err(func(error) { os.Remove(dst) }),
+//	     func(any) {})
 func Handle(err *error, a ...any) {
 	// This and others are similar but we need to call `recover` here because
 	// of how it works with defer.
@@ -155,15 +151,13 @@ func Handle(err *error, a ...any) {
 //
 //	defer err2.Catch(err2.Noop)
 //
-// You can give unlimited amount of error handlers. They are called if error
-// happens and they are called in the same order as they are given or until one
-// of them resets the error like [Reset] in the next sample:
+// As with [Handle], each error handler receives the previous handler's
+// result, even if it is nil.
 //
-//	defer err2.Catch(err2.Noop, err2.Reset, err2.Log) // err2.Log not called!
+//	defer err2.Catch(err2.Noop, err2.Reset, err2.Log) // Log ignores nil
 //
-// The next sample calls your error handler, and you have an explicit panic
-// handler as well, where you can e.g. continue panicking to propagate it for
-// above callers or stop it like below:
+// An explicit panic handler bypasses Catch's default error logging. It can
+// stop a panic as shown below or propagate it after cleanup with [Repanic].
 //
 //	defer err2.Catch(func(err error) error { return err }, func(p any) {})
 func Catch(a ...any) {

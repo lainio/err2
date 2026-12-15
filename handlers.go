@@ -51,6 +51,18 @@ func Noop(err error) error { return err }
 //	defer err2.Handle(&err, err2.Reset)
 func Reset(error) error { return nil }
 
+// Replace returns a [Handler] that ignores its input and returns replacement
+// unchanged. Replacing a wrapped error with a sentinel drops the wrapper.
+// Replace(nil) is equivalent to [Reset].
+//
+//	try.Out(err).HandleIf(io.EOF, err2.Replace(ErrEndOfInput)).Handle()
+//
+// The handler returns replacement even if called with nil. In a single
+// [Handle] or [Catch] call, placing it after [Reset] can restore an error.
+func Replace(replacement error) Handler {
+	return func(error) error { return replacement }
+}
+
 // Err is a built-in helper to use with [Handle] and [Catch]. It offers simplifier
 // for error handling function for cases where you don't need to change the
 // current error value. For instance, if you want to just write error to stdout,
@@ -68,6 +80,24 @@ func Err(f func(err error)) Handler {
 	return func(err error) error {
 		f(err)
 		return err
+	}
+}
+
+// Repanic returns a panic handler for [Handle] and [Catch]. For each panic,
+// the handler calls cleanup once and then panics with the original value.
+// If cleanup itself panics, that panic propagates instead. The cleanup
+// function must be non-nil.
+//
+//	defer err2.Handle(&err,
+//	     err2.Err(func(error) { cleanup() }),
+//	     err2.Repanic(cleanup))
+//
+// Only non-error panic values and [runtime.Error] panics trigger the panic
+// handler. Ordinary errors follow the error handler path.
+func Repanic(cleanup func()) func(any) {
+	return func(p any) {
+		cleanup()
+		panic(p)
 	}
 }
 
