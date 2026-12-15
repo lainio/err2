@@ -14,14 +14,19 @@ concurrency:
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        go-version: ['1.26.x', '1.27.x']
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
+
       - uses: actions/setup-go@v7
         with:
-          go-version: ${{ matrix.go-version }}
-      - run: make test
+          go-version: '1.26.x'
+      - name: Test Go 1.26
+        run: make test
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.x'
+      - name: Test Go 1.27
+        run: make test
+
